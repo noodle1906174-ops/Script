@@ -1,0 +1,274 @@
+-- [[ 👑 King Os Project | Dynamic Ice Edition 🧊 ]] --
+-- INTERFAZ CON LLUVIA DE HIELO INTENSA + IMAGEN PERSONALIZADA
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local lp = Players.LocalPlayer
+
+-- Evitar duplicados
+if lp.PlayerGui:FindFirstChild("KingOsHub_Fusion") then
+    lp.PlayerGui.KingOsHub_Fusion:Destroy()
+end
+
+local scriptRunning = true
+local noclip, infJump, esp_activo, speedEnabled = false, false, false, false
+local speedValue = 16
+local currentTheme = "Normal" 
+local spinEnabled = false
+local spinSpeed = 50
+
+local gui = Instance.new("ScreenGui", lp.PlayerGui)
+gui.Name = "KingOsHub_Fusion"
+gui.ResetOnSpawn = false
+
+local allFrames, allStrokes, allTitles, allButtons = {}, {}, {}, {}
+
+-- EFECTO DE LLUVIA DE HIELO (💧 y ❄️ son los más comunes)
+local function startParticleEffect(parentFrame)
+    task.spawn(function()
+        local iceShapes = {
+            "💧", "❄️", "💧", "❄️", "💧", "❄️",
+            "🧊", "☃️", "🌬️"
+        }
+        
+        while scriptRunning and parentFrame and parentFrame.Parent do
+            if currentTheme ~= "Fire" and currentTheme ~= "Ice" then break end
+            
+            for i = 1, 1 do
+                local s = Instance.new("TextLabel", parentFrame)
+                s.BackgroundTransparency = 1
+                s.ZIndex = 45
+                s.Font = Enum.Font.GothamBold
+                
+                if currentTheme == "Ice" then
+                    s.Text = iceShapes[math.random(#iceShapes)]
+                    s.TextSize = math.random(14, 20)
+                    s.TextColor3 = Color3.fromRGB(180, 240, 255)
+                    s.Position = UDim2.new(math.random(), 0, -0.1, 0)
+                    s:TweenPosition(UDim2.new(s.Position.X.Scale + (math.random() - 0.5) * 0.1, 0, 1.1, 0), "Out", "Linear", math.random(2, 4))
+                elseif currentTheme == "Fire" then
+                    s.Text = "•"
+                    s.TextSize = math.random(8, 14)
+                    s.TextColor3 = Color3.fromRGB(255, 80, 0)
+                    s.Position = UDim2.new(math.random(), 0, 1, 0)
+                    s:TweenPosition(UDim2.new(s.Position.X.Scale, 0, -0.1, 0), "Out", "Quad", math.random(2, 4))
+                end
+                
+                task.delay(1.5, function() if s then TweenService:Create(s, TweenInfo.new(1), {TextTransparency = 1}):Play() end end)
+                task.delay(4, function() if s then s:Destroy() end end)
+            end
+            task.wait(0.08)
+        end
+    end)
+end
+
+local function clearAllVisuals()
+    for _, p in pairs(Players:GetPlayers()) do
+        if p.Character then
+            if p.Character:FindFirstChild("KingTag") then p.Character.KingTag:Destroy() end
+            if p.Character:FindFirstChild("KingESP") then p.Character.KingESP:Destroy() end
+        end
+    end
+end
+
+local function updateTheme(theme)
+    currentTheme = theme
+    clearAllVisuals()
+    local mainColor, bgColor, icon
+    if theme == "Galaxy" then 
+        mainColor = Color3.fromRGB(130, 0, 255); bgColor = Color3.fromRGB(20, 0, 40); icon = "✨ "
+    elseif theme == "Normal" then 
+        mainColor = Color3.fromRGB(120, 120, 120); bgColor = Color3.fromRGB(35, 35, 35); icon = "⚙️ "
+    elseif theme == "Fire" then 
+        mainColor = Color3.fromRGB(255, 50, 0); bgColor = Color3.fromRGB(25, 5, 0); icon = "🔥 "
+        for _, f in pairs(allFrames) do startParticleEffect(f) end
+    elseif theme == "Ice" then 
+        mainColor = Color3.fromRGB(0, 190, 255); bgColor = Color3.fromRGB(5, 15, 25); icon = "🧊 "
+        for _, f in pairs(allFrames) do startParticleEffect(f) end
+    end
+    
+    if theme ~= "Rainbow" then
+        for _, f in pairs(allFrames) do f.BackgroundColor3 = bgColor end
+        for _, s in pairs(allStrokes) do s.Color = mainColor end
+        for _, t in pairs(allTitles) do t.Text = icon .. (t:GetAttribute("OriginalText") or t.Name) end
+        for _, b in pairs(allButtons) do
+            b.BackgroundColor3 = b:GetAttribute("Active") and mainColor or mainColor:Lerp(Color3.new(0,0,0), 0.6)
+        end
+    end
+end
+
+local function createWindow(title, size, pos, visible, isMain)
+    local f = Instance.new("Frame", gui)
+    f.Size = size; f.Position = pos; f.Visible = visible; f.Active = true; f.Draggable = true; f.ClipsDescendants = true
+    table.insert(allFrames, f);
+    Instance.new("UICorner", f); local s = Instance.new("UIStroke", f); s.Thickness = 2.5; table.insert(allStrokes, s)
+    local bar = Instance.new("Frame", f);
+    bar.Size = UDim2.new(1, 0, 0, 30); bar.BackgroundTransparency = 1; bar.ZIndex = 5
+    local t = Instance.new("TextLabel", bar);
+    t.Size = UDim2.new(0.6, 0, 1, 0); t.Position = UDim2.new(0, 10, 0, 0); t.Name = title;
+    t:SetAttribute("OriginalText", title)
+    t.TextColor3 = Color3.new(1, 1, 1); t.BackgroundTransparency = 1; t.Font = Enum.Font.GothamBold; t.TextXAlignment = Enum.TextXAlignment.Left;
+    t.ZIndex = 6; table.insert(allTitles, t)
+    
+    local close = Instance.new("TextButton", bar); close.Text = "✕";
+    close.Size = UDim2.new(0, 22, 0, 22); close.Position = UDim2.new(1, -27, 0, 4); close.BackgroundColor3 = Color3.fromRGB(180, 50, 50);
+    close.TextColor3 = Color3.new(1, 1, 1); Instance.new("UICorner", close); close.ZIndex = 6
+    
+    local mini = Instance.new("TextButton", bar);
+    mini.Text = "-"; mini.Size = UDim2.new(0, 22, 0, 22); mini.Position = UDim2.new(1, -54, 0, 4); mini.BackgroundColor3 = Color3.fromRGB(60, 60, 60);
+    mini.TextColor3 = Color3.new(1, 1, 1); Instance.new("UICorner", mini); mini.ZIndex = 6
+    
+    local offsetContent = 40
+    if isMain then
+        local img = Instance.new("ImageLabel", f)
+        img.Size = UDim2.new(0.9, 0, 0, 100)
+        img.Position = UDim2.new(0.05, 0, 0, 35)
+        img.BackgroundTransparency = 1
+        img.Image = "rbxassetid://80942933522577"
+        img.ScaleType = Enum.ScaleType.Fit
+        img.ZIndex = 5
+        Instance.new("UICorner", img)
+        offsetContent = 140 
+    end
+
+    local content = Instance.new("ScrollingFrame", f);
+    content.Size = UDim2.new(1, -10, 1, -(offsetContent + 5)); content.Position = UDim2.new(0, 5, 0, offsetContent); content.BackgroundTransparency = 1; content.ScrollBarThickness = 0;
+    content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    Instance.new("UIListLayout", content).Padding = UDim.new(0, 5);
+    content.ZIndex = 4
+    
+    close.MouseButton1Click:Connect(function() if isMain then scriptRunning = false; gui:Destroy() else f.Visible = false end end)
+    mini.MouseButton1Click:Connect(function()
+        if content.Visible then f:TweenSize(UDim2.new(0, size.X.Offset, 0, 30), "Out", "Quart", 0.3, true); content.Visible = false
+        else f:TweenSize(size, "Out", "Quart", 0.3, true); content.Visible = true end
+    end)
+    return f, content
+end
+
+local function btn(text, parent, callback)
+    local b = Instance.new("TextButton", parent)
+    b.Size = UDim2.new(0.95, 0, 0, 35);
+    b.Text = text; b.TextColor3 = Color3.new(1,1,1); b.Font = Enum.Font.GothamSemibold; Instance.new("UICorner", b); b.ZIndex = 5;
+    table.insert(allButtons, b)
+    b.MouseButton1Click:Connect(function() callback(b) end)
+    return b
+end
+
+-- VENTANAS
+local mainHub, hContent = createWindow("DIOS | HUB", UDim2.new(0, 220, 0, 450), UDim2.new(0.1, 0, 0.2, 0), true, true)
+local speedWin, sContent = createWindow("VELOCIDAD", UDim2.new(0, 180, 0, 185), UDim2.new(0.3, 0, 0.3, 0), false, false)
+local spinWin, spinContent = createWindow("SPIN", UDim2.new(0, 180, 0, 185), UDim2.new(0.5, 0, 0.3, 0), false, false)
+local logWin, logContent = createWindow("REGISTRO", UDim2.new(0, 260, 0, 220), UDim2.new(0.4, 0, 0.3, 0), false, false)
+
+local logTxt = Instance.new("TextLabel", logContent)
+logTxt.Size = UDim2.new(0.95, 0, 0, 0);
+logTxt.AutomaticSize = Enum.AutomaticSize.Y; logTxt.BackgroundTransparency = 1; logTxt.TextColor3 = Color3.new(1, 1, 1); logTxt.Font = Enum.Font.GothamMedium; logTxt.TextSize = 14; logTxt.TextWrapped = true;
+logTxt.TextXAlignment = Enum.TextXAlignment.Left; logTxt.ZIndex = 5
+
+-- REGISTRO ACTUALIZADO SEGÚN TU PETICIÓN
+logTxt.Text = "Hielo y Fire se van a quedar en interfaz permanente Galaxy se va a ir y vamos a traer otro que va a reemplazar a Galaxy"
+
+btn("Registro de actualización", hContent, function() logWin.Visible = true end)
+
+btn("RX / ESP: OFF", hContent, function(b)
+    esp_activo = not esp_activo; b:SetAttribute("Active", esp_activo)
+    b.Text = esp_activo and "RX: ON ✅" or "RX / ESP: OFF"
+    if not esp_activo then clearAllVisuals() end
+end)
+
+btn("Velocidad >", hContent, function() speedWin.Visible = true end)
+btn("Spin >", hContent, function() spinWin.Visible = true end)
+
+btn("NoClip: OFF", hContent, function(b)
+    noclip = not noclip
+    b:SetAttribute("Active", noclip)
+    b.Text = noclip and "NoClip: ON ✅" or "NoClip: OFF"
+end)
+
+btn("Salto Infinito", hContent, function(b) 
+    infJump = not infJump; b:SetAttribute("Active", infJump)
+    b.Text = infJump and "Salto: ON" or "Salto: OFF" 
+end)
+
+local themesWin, thContent = createWindow("TEMAS", UDim2.new(0, 220, 0, 300), UDim2.new(0.4, 0, 0.4, 0), false, false)
+btn("Temas >", hContent, function() themesWin.Visible = true end)
+btn("Gris ⚙️", thContent, function() updateTheme("Normal") end)
+btn("Galaxy ✨", thContent, function() updateTheme("Galaxy") end)
+btn("Rainbow 🌈", thContent, function() updateTheme("Rainbow") end)
+btn("Fire 🔥", thContent, function() updateTheme("Fire") end)
+btn("Hielo 🧊", thContent, function() updateTheme("Ice") end)
+
+-- VELOCIDAD
+local txtBox = Instance.new("TextBox", sContent)
+txtBox.Size = UDim2.new(0.95, 0, 0, 35); txtBox.PlaceholderText = "Velocidad..."; txtBox.Text = "16"; txtBox.BackgroundColor3 = Color3.fromRGB(50,50,50); txtBox.TextColor3 = Color3.new(1,1,1);
+Instance.new("UICorner", txtBox); txtBox.ZIndex = 5
+btn("ACTIVAR", sContent, function() speedValue = tonumber(txtBox.Text) or 16; speedEnabled = true end)
+btn("DESACTIVAR", sContent, function() speedEnabled = false end)
+
+-- SPIN
+local spinInput = Instance.new("TextBox", spinContent)
+spinInput.Size = UDim2.new(0.95, 0, 0, 35);
+spinInput.PlaceholderText = "Velocidad Spin..."; spinInput.Text = "50"; spinInput.BackgroundColor3 = Color3.fromRGB(50,50,50); spinInput.TextColor3 = Color3.new(1,1,1); Instance.new("UICorner", spinInput);
+spinInput.ZIndex = 5
+btn("ACTIVAR SPIN", spinContent, function() spinSpeed = tonumber(spinInput.Text) or 50; spinEnabled = true end)
+btn("DESACTIVAR SPIN", spinContent, function() spinEnabled = false end)
+
+-- BUCLE DE RENDERIZADO
+RunService.RenderStepped:Connect(function()
+    if not scriptRunning then return end
+    
+    local fireColor = Color3.fromRGB(255, 50 + (100 * (math.sin(tick() * 2) / 2 + 0.5)), 0)
+    local iceOscillation = (math.sin(tick() * 3) / 2) + 0.5
+    local dynamicIce = Color3.fromRGB(150, 220 + (35 * iceOscillation), 255)
+    
+    local activeColor = (currentTheme == "Rainbow" and Color3.fromHSV(tick() % 5 / 5, 1, 1)) or 
+                        (currentTheme == "Galaxy" and Color3.fromRGB(180, 0, 255)) or 
+                        (currentTheme == "Fire" and fireColor) or 
+                        (currentTheme == "Ice" and dynamicIce) or 
+                        Color3.fromRGB(120, 120, 120)
+
+    if currentTheme == "Fire" or currentTheme == "Rainbow" or currentTheme == "Ice" then
+       for _, s in pairs(allStrokes) do s.Color = activeColor end
+       for _, b in pairs(allButtons) do b.BackgroundColor3 = b:GetAttribute("Active") and activeColor or activeColor:Lerp(Color3.new(0,0,0), 0.7) end
+       if currentTheme == "Rainbow" then for _, f in pairs(allFrames) do f.BackgroundColor3 = Color3.fromHSV(tick() % 5 / 5, 0.7, 0.2) end end
+    end
+
+    if lp.Character and lp.Character:FindFirstChild("Humanoid") then
+        lp.Character.Humanoid.WalkSpeed = speedEnabled and speedValue or 16
+        if spinEnabled and lp.Character:FindFirstChild("HumanoidRootPart") then
+            lp.Character.HumanoidRootPart.CFrame *= CFrame.Angles(0, math.rad(spinSpeed), 0)
+        end
+        if noclip then
+            for _, v in pairs(lp.Character:GetDescendants()) do 
+                if v:IsA("BasePart") and v.CanCollide then v.CanCollide = false end
+            end
+        end
+    end
+
+    if esp_activo then
+        for _, p in pairs(Players:GetPlayers()) do
+            if p ~= lp and p.Character and p.Character:FindFirstChild("Head") then
+                local h = p.Character:FindFirstChild("KingESP") or Instance.new("Highlight", p.Character)
+                h.Name = "KingESP"; h.FillColor = activeColor; h.OutlineColor = Color3.new(1,1,1)
+                local tag = p.Character:FindFirstChild("KingTag") or Instance.new("BillboardGui", p.Character)
+                tag.Adornee = p.Character.Head; tag.AlwaysOnTop = true; tag.Size = UDim2.new(0, 100, 0, 50); tag.ExtentsOffset = Vector3.new(0, 3, 0); tag.Name = "KingTag"
+                local tl = tag:FindFirstChild("TextLabel") or Instance.new("TextLabel", tag)
+                tl.BackgroundTransparency = 1; tl.Size = UDim2.new(1, 0, 1, 0); tl.Text = p.Name; tl.TextColor3 = activeColor; tl.Font = Enum.Font.GothamBold; tl.TextSize = 14; tl.TextStrokeTransparency = 0
+            end
+        end
+    end
+end)
+
+UIS.JumpRequest:Connect(function() 
+    if scriptRunning and infJump and lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then 
+        if currentTheme == "Fire" then
+            lp.Character.HumanoidRootPart.Velocity = Vector3.new(lp.Character.HumanoidRootPart.Velocity.X, 120, lp.Character.HumanoidRootPart.Velocity.Z)
+        else
+            lp.Character.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+
+updateTheme("Normal")
